@@ -2,14 +2,18 @@ import express from "express";
 import mongoose from "mongoose";
 import { userModel } from "./model/userModel.js";
 import bcrypt from "bcryptjs";
+import "dotenv/config";
+import jwt from "jsonwebtoken";
+import cors from "cors";
 
 const app = express();
 
-const PORT = 5000;
+const PORT = process.env.PORT;
 
 app.use(express.json());
+app.use(cors());
 
-const DB_URI = "mongodb+srv://admin:admin@cluster0.6qbpa9i.mongodb.net/";
+const DB_URI = process.env.MONGODB_URI;
 
 mongoose.connect(DB_URI);
 
@@ -106,9 +110,22 @@ app.post("/api/v1/login", async (req, res) => {
       return;
     }
 
+    let obj = {
+      email,
+      password,
+    };
+
+    var token = await jwt.sign(
+      obj,
+
+      process.env.JWT_SECRET_KEY,
+      { expiresIn: "1d" },
+    );
+
     res.status(200).json({
       message: "login successfully.",
       status: true,
+      token,
     });
   } catch (error) {
     res.status(500).json({
