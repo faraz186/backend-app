@@ -1,0 +1,123 @@
+import express from "express";
+import mongoose from "mongoose";
+import { userModel } from "./model/userModel.js";
+import bcrypt from "bcryptjs";
+
+const app = express();
+
+const PORT = 5000;
+
+app.use(express.json());
+
+const DB_URI = "mongodb+srv://admin:admin@cluster0.6qbpa9i.mongodb.net/";
+
+mongoose.connect(DB_URI);
+
+mongoose.connection.on("connected", () => {
+  console.log("mongodb connected successfully...");
+});
+
+mongoose.connection.on("error", (err) => {
+  console.log(err);
+});
+
+// signup api
+
+app.post("/api/v1/signup", async (req, res) => {
+  try {
+    const { firstName, lastName, age, email, password } = req.body;
+
+    if (!firstName || !lastName || !age || !email || !password) {
+      res.status(400).json({
+        message: "requried fields are missing...",
+        status: false,
+      });
+      return;
+    }
+
+    const emailExist = await userModel.findOne({ email });
+
+    if (emailExist !== null) {
+      res.json({
+        message: "Email already exist",
+        status: false,
+      });
+
+      return;
+    }
+
+    const encrptPassword = await bcrypt.hash(password, 10);
+
+    let userObj = {
+      firstName,
+      lastName,
+      age,
+      email,
+      password: encrptPassword,
+    };
+
+    const createUser = await userModel.create(userObj);
+
+    res.status(201).json({
+      message: "user create successfully..",
+      status: true,
+      createUser,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: error,
+      status: false,
+    });
+  }
+});
+
+// login api
+
+app.post("/api/v1/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      res.status(400).json({
+        message: "requried fields are missing...",
+        status: false,
+      });
+      return;
+    }
+
+    const emailExist = await userModel.findOne({ email });
+
+    if (!emailExist) {
+      res.status(404).json({
+        message: "invalid email and password",
+        status: false,
+      });
+
+      return;
+    }
+
+    const matchPassword = await bcrypt.compare(password, emailExist.password);
+
+    if (!matchPassword) {
+      res.status(404).json({
+        message: "invalid email and password",
+        status: false,
+      });
+      return;
+    }
+
+    res.status(200).json({
+      message: "login successfully.",
+      status: true,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: error,
+      status: false,
+    });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log("server is running");
+});
